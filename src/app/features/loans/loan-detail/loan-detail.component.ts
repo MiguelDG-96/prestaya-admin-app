@@ -23,6 +23,7 @@ import { LoanService } from '../../../core/services/loan.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Loan } from '../../../core/models/loan.model';
 import { FormsModule } from '@angular/forms';
+import { getLocalISODate } from '../../../core/utils/date.util';
 
 @Component({
   selector: 'app-loan-detail',
@@ -437,7 +438,7 @@ export class LoanDetailComponent implements OnInit {
   isDeleting = signal(false);
   selectedInstallment = signal<any>(null);
   paymentAmount = signal<number>(0);
-  paymentDate = signal<string>(new Date().toISOString().split('T')[0]);
+  paymentDate = signal<string>(getLocalISODate());
   payments = signal<any[]>([]);
   forceCompletion = signal(false);
   adjustmentBalance = signal<number>(0);
@@ -664,7 +665,7 @@ export class LoanDetailComponent implements OnInit {
       let toPay = installmentAmount - currentBalance;
       this.paymentAmount.set(Math.max(0, parseFloat(toPay.toFixed(2))));
     }
-    this.paymentDate.set(new Date().toISOString().split('T')[0]);
+    this.paymentDate.set(getLocalISODate());
     this.showPaymentModal.set(true);
   }
 

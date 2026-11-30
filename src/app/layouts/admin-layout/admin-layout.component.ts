@@ -207,7 +207,8 @@ export class AdminLayoutComponent implements OnInit {
     { label: 'Préstamos', icon: 'circle-dollar-sign', link: '/loans', authority: 'LOANS_VIEW' },
     { label: 'Clientes', icon: 'users', link: '/clients', authority: 'CLIENTS_VIEW' },
     { label: 'Alquileres', icon: 'home', link: '/rentals', authority: 'RENTALS_VIEW' },
-    { label: 'Inquilinos', icon: 'users', link: '/tenants', authority: 'TENANTS_VIEW' }
+    { label: 'Inquilinos', icon: 'users', link: '/tenants', authority: 'TENANTS_VIEW' },
+    { label: 'Reportes', icon: 'bar-chart-3', link: '/reports', authority: 'STATS_VIEW' }
   ];
 
   isLoggingOut = signal(false);

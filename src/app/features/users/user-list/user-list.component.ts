@@ -18,6 +18,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { Rol } from '../../../core/models/rbac.model';
+import { getLocalISODate } from '../../../core/utils/date.util';
 
 @Component({
   selector: 'app-user-list',
@@ -257,7 +258,7 @@ export class UserListComponent implements OnInit {
     dni: '',
     cargo: '',
     salario: 0,
-    fechaContratacion: new Date().toISOString().split('T')[0],
+    fechaContratacion: getLocalISODate(),
     tipoContrato: ''
   };
 

@@ -23,6 +23,7 @@ import { ClientService } from '../../../core/services/client.service';
 import { RentalService } from '../../../core/services/rental.service';
 import { TenantService } from '../../../core/services/tenant.service';
 import { RentalCreateRequest } from '../../../core/models/rental.model';
+import { getLocalISODate } from '../../../core/utils/date.util';
 
 @Component({
   selector: 'app-rental-form',
@@ -391,7 +392,7 @@ export class RentalFormComponent implements OnInit {
     roomId: '',
     monthlyRent: 0,
     securityDeposit: 0,
-    startDate: new Date().toISOString().split('T')[0],
+    startDate: getLocalISODate(),
     totalMonths: 12
   };
 

@@ -24,6 +24,7 @@ import {
 import { LoanService } from '../../../core/services/loan.service';
 import { ClientService } from '../../../core/services/client.service';
 import { LoanCreateRequest } from '../../../core/models/loan.model';
+import { getLocalISODate } from '../../../core/utils/date.util';
 
 @Component({
   selector: 'app-loan-form',
@@ -485,7 +486,7 @@ export class LoanFormComponent implements OnInit {
     interestRate: 20,
     totalInstallments: 1,
     paymentFrequency: 'MONTHLY',
-    startDate: new Date().toISOString().split('T')[0]
+    startDate: getLocalISODate()
   };
 
   ngOnInit() {

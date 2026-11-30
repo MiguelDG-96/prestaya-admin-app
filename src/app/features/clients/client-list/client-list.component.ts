@@ -144,37 +144,51 @@ import { ClientCreateRequest, Client } from '../../../core/models/client.model';
             </tbody>
           </table>
 
-          <!-- Pagination Controls -->
-          <div class="p-6 border-t border-slate-50 flex items-center justify-between bg-white">
+          <!-- Pagination Controls (DaisyUI) -->
+          <div class="p-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white">
             <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">
               Página {{ currentPage() }} de {{ totalPages() }}
             </p>
-            <div class="flex items-center gap-2">
-              <button 
+            <div class="join">
+              <button
+                type="button"
                 (click)="changePage(currentPage() - 1)"
                 [disabled]="currentPage() === 1"
-                class="w-10 h-10 flex items-center justify-center rounded-xl border border-slate-100 text-slate-400 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                class="join-item btn btn-sm bg-white border-slate-200 text-slate-600 hover:bg-slate-50 disabled:bg-slate-50 disabled:text-slate-300"
+                title="Anterior"
               >
-                <lucide-icon name="chevron-left" class="w-5 h-5"></lucide-icon>
+                «
               </button>
-              
-              <div class="flex items-center gap-1">
-                <button 
-                  *ngFor="let p of [].constructor(totalPages()); let i = index"
-                  (click)="changePage(i + 1)"
-                  [class]="currentPage() === i + 1 ? 'bg-[#7B61FF] text-white shadow-lg shadow-[#7B61FF]/20' : 'text-slate-500 hover:bg-slate-50'"
-                  class="w-10 h-10 rounded-xl font-black text-xs transition-all"
-                >
-                  {{ i + 1 }}
-                </button>
-              </div>
 
-              <button 
+              @for (page of visiblePages(); track $index) {
+                @if (page === '...') {
+                  <button
+                    type="button"
+                    class="join-item btn btn-sm btn-disabled bg-white border-slate-200 text-slate-400"
+                  >
+                    ...
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    (click)="changePage(page)"
+                    [class]="currentPage() === page
+                      ? 'join-item btn btn-sm btn-active bg-[#7B61FF] text-white border-[#7B61FF] hover:bg-[#6349E6]'
+                      : 'join-item btn btn-sm bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
+                  >
+                    {{ page }}
+                  </button>
+                }
+              }
+
+              <button
+                type="button"
                 (click)="changePage(currentPage() + 1)"
                 [disabled]="currentPage() === totalPages()"
-                class="w-10 h-10 flex items-center justify-center rounded-xl border border-slate-100 text-slate-400 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                class="join-item btn btn-sm bg-white border-slate-200 text-slate-600 hover:bg-slate-50 disabled:bg-slate-50 disabled:text-slate-300"
+                title="Siguiente"
               >
-                <lucide-icon name="chevron-right" class="w-5 h-5"></lucide-icon>
+                »
               </button>
             </div>
           </div>
@@ -363,6 +377,31 @@ export class ClientListComponent implements OnInit {
 
   totalPages = computed(() => {
     return Math.ceil(this.filteredClients().length / this.pageSize);
+  });
+
+  visiblePages = computed<(number | '...')[]>(() => {
+    const total = this.totalPages();
+    const current = this.currentPage();
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+
+    const pages: (number | '...')[] = [1];
+    if (current > 3) {
+      pages.push('...');
+    }
+
+    const start = Math.max(2, current - 1);
+    const end = Math.min(total - 1, current + 1);
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
+
+    if (current < total - 2) {
+      pages.push('...');
+    }
+    pages.push(total);
+    return pages;
   });
 
   constructor() {

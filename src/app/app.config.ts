@@ -63,7 +63,10 @@ import {
   Banknote,
   Filter,
   Bookmark,
-  Camera
+  Camera,
+  BarChart3,
+  FileText,
+  FileSpreadsheet
 } from 'lucide-angular';
 
 import { routes } from './app.routes';
@@ -132,7 +135,10 @@ export const appConfig: ApplicationConfig = {
         Banknote,
         Filter,
         Bookmark,
-        Camera
+        Camera,
+        BarChart3,
+        FileText,
+        FileSpreadsheet
       })
     )
   ],

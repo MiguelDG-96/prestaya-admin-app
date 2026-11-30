@@ -1,5 +1,6 @@
 import { Component, inject, OnInit, signal, computed, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { 
   LucideAngularModule, 
   CircleDollarSign, 
@@ -27,7 +28,7 @@ import { LoanService } from '../../core/services/loan.service';
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule],
   templateUrl: './dashboard.component.html',
   styles: [`
     :host { display: block; }
@@ -44,11 +45,37 @@ export class DashboardComponent implements OnInit {
   overallStats = signal<any>(null);
   dailyStats = signal<any>(null);
   monthlyStats = signal<any[]>([]);
-  recentLoans = signal<any[]>([]);
+  allLoans = signal<any[]>([]);
+  searchTerm = signal<string>('');
 
   isFilterOpen = signal(false);
   activeTooltip = signal<string | null>(null);
+  selectedYear = signal<number>(new Date().getFullYear());
   selectedMonth = signal<number>(new Date().getMonth());
+
+  availableYears = computed(() => {
+    const currentYear = new Date().getFullYear();
+    const startYear = Math.min(2025, currentYear);
+    const years: number[] = [];
+    for (let y = startYear; y <= currentYear + 1; y++) {
+      years.push(y);
+    }
+    return years;
+  });
+
+  recentLoans = computed(() => {
+    const term = this.searchTerm().trim().toLowerCase();
+    const list = this.allLoans();
+    if (!term) {
+      return list.slice(0, 4);
+    }
+    return list
+      .filter(l =>
+        (l.clientName || l.client?.name || '').toLowerCase().includes(term) ||
+        (l.id || '').toLowerCase().includes(term)
+      )
+      .slice(0, 4);
+  });
   months = [
     { value: 0, label: 'Enero' },
     { value: 1, label: 'Febrero' },
@@ -110,15 +137,21 @@ export class DashboardComponent implements OnInit {
   loadData() {
     this.statsService.getOverallStats().subscribe(data => this.overallStats.set(data));
     this.statsService.getDailyStats().subscribe(data => this.dailyStats.set(data));
-    this.statsService.getMonthlyStats(new Date().getFullYear()).subscribe(data => this.monthlyStats.set(data));
+    this.statsService.getMonthlyStats(this.selectedYear()).subscribe(data => this.monthlyStats.set(data));
     
     this.loanService.loadLoans().subscribe(loans => {
-      this.recentLoans.set(loans.slice(0, 4));
+      this.allLoans.set(loans);
     });
   }
 
   toggleFilter() {
     this.isFilterOpen.set(!this.isFilterOpen());
+  }
+
+  selectYear(year: number) {
+    if (this.selectedYear() === year) return;
+    this.selectedYear.set(year);
+    this.statsService.getMonthlyStats(year).subscribe(data => this.monthlyStats.set(data));
   }
 
   selectMonth(monthValue: number) {

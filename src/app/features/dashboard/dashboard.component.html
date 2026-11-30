@@ -21,6 +21,8 @@
                         class="w-4 h-4 text-slate-400 group-focus-within:text-[#7B61FF] transition-colors"></lucide-icon>
                 </div>
                 <input type="text" placeholder="Buscar préstamo..."
+                    [ngModel]="searchTerm()"
+                    (ngModelChange)="searchTerm.set($event)"
                     class="w-full bg-slate-50 border border-slate-100 rounded-2xl pl-11 pr-4 py-3.5 font-bold text-slate-900 focus:ring-4 focus:ring-[#7B61FF]/10 focus:border-[#7B61FF] focus:bg-white transition-all outline-none text-[11px] shadow-sm">
             </div>
             
@@ -52,6 +54,19 @@
                         </button>
                     </div>
                     
+                    <!-- Selector de Año -->
+                    <div class="flex items-center gap-1.5 mb-3 bg-slate-50 p-1 rounded-xl">
+                        <button *ngFor="let y of availableYears()"
+                            (click)="selectYear(y)"
+                            [class.bg-[#7B61FF]]="selectedYear() === y"
+                            [class.text-white]="selectedYear() === y"
+                            [class.shadow-sm]="selectedYear() === y"
+                            [class.text-slate-500]="selectedYear() !== y"
+                            class="flex-1 py-1.5 rounded-lg text-[10px] font-black tracking-wider transition-all hover:text-slate-900">
+                            {{ y }}
+                        </button>
+                    </div>
+
                     <div class="grid grid-cols-3 gap-2">
                         <ng-container *ngFor="let m of months">
                             <button *ngIf="m.value !== -1"
@@ -101,7 +116,9 @@
                     </div>
                 </div>
                 <div class="flex gap-2">
-                    <span class="text-[9px] font-black bg-white/20 px-2 py-1 rounded-lg uppercase">{{ selectedMonthLabel() }}</span>
+                    <span class="text-[9px] font-black bg-white/20 px-2 py-1 rounded-lg uppercase">
+                        {{ selectedMonthLabel() }}<ng-container *ngIf="selectedMonth() !== -1"> {{ selectedYear() }}</ng-container>
+                    </span>
                     <span class="text-[9px] font-black bg-white/20 px-2 py-1 rounded-lg uppercase">Resumen</span>
                 </div>
             </div>
@@ -335,6 +352,7 @@
             </div>
 
             <div
+                (click)="router.navigate(['/reports'])"
                 class="bg-gradient-to-br from-[#7B61FF] to-[#6349E6] p-8 rounded-[2.5rem] text-white shadow-xl shadow-[#7B61FF]/20 relative overflow-hidden cursor-pointer hover:scale-[1.02] transition-transform duration-500">
                 <lucide-icon name="trending-up"
                     class="w-32 h-32 absolute -right-8 -bottom-8 text-white/10 rotate-12"></lucide-icon>

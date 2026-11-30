@@ -30,7 +30,9 @@ import {
 import { LoanService } from '../../../core/services/loan.service';
 import { ClientService } from '../../../core/services/client.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { StatsService } from '../../../core/services/stats.service';
 import { Loan, LoanCreateRequest } from '../../../core/models/loan.model';
+import { getLocalISODate, parseBackendDate } from '../../../core/utils/date.util';
 
 import { RouterModule } from '@angular/router';
 
@@ -65,11 +67,11 @@ import { RouterModule } from '@angular/router';
               class="w-full bg-slate-50 border border-slate-100 rounded-2xl pl-11 pr-4 py-3.5 font-bold text-slate-900 focus:ring-4 focus:ring-[#7B61FF]/10 focus:border-[#7B61FF] focus:bg-white transition-all outline-none text-[11px] shadow-sm"
             >
           </div>
-          <div class="relative min-w-[180px] group">
+          <div class="min-w-[180px]">
             <select 
               [ngModel]="selectedDay()"
               (ngModelChange)="selectedDay.set($event)"
-              class="w-full bg-slate-50 border border-slate-100 rounded-2xl pl-4 pr-10 py-3.5 font-bold text-slate-900 focus:ring-4 focus:ring-[#7B61FF]/10 focus:border-[#7B61FF] focus:bg-white transition-all outline-none text-[11px] shadow-sm appearance-none"
+              class="select select-bordered w-full bg-slate-50 border-slate-100 rounded-2xl font-bold text-slate-900 focus:border-[#7B61FF] focus:bg-white focus:outline-none text-[11px] shadow-sm h-auto py-3.5"
             >
               <option value="">Todos los días</option>
               <option value="1">Lunes</option>
@@ -80,9 +82,18 @@ import { RouterModule } from '@angular/router';
               <option value="6">Sábado</option>
               <option value="0">Domingo</option>
             </select>
-            <div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
-              <lucide-icon name="calendar" class="w-4 h-4 text-slate-400"></lucide-icon>
-            </div>
+          </div>
+          <div class="min-w-[210px]">
+            <select 
+              [ngModel]="selectedMonth()"
+              (ngModelChange)="selectedMonth.set($event)"
+              class="select select-bordered w-full bg-slate-50 border-slate-100 rounded-2xl font-bold text-slate-900 focus:border-[#7B61FF] focus:bg-white focus:outline-none text-[11px] shadow-sm h-auto py-3.5"
+            >
+              <option value="">Todos los meses ({{ loanService.loans().length }})</option>
+              @for (m of availableMonths(); track m.key) {
+                <option [value]="m.key">{{ m.label }} ({{ m.count }})</option>
+              }
+            </select>
           </div>
           <div class="flex items-center gap-3">
             <button 
@@ -129,7 +140,7 @@ import { RouterModule } from '@angular/router';
           </div>
           <div>
             <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Cobros Hoy</p>
-            <p class="text-xl font-black text-slate-900">S/ 2,450</p>
+            <p class="text-xl font-black text-slate-900">S/ {{ dailyStats()?.today || 0 | number:'1.0-0' }}</p>
           </div>
         </div>
       </div>
@@ -149,6 +160,35 @@ import { RouterModule } from '@angular/router';
           </div>
           <h3 class="text-xl font-black text-slate-900 tracking-tight">No hay préstamos</h3>
           <p class="text-xs text-slate-500 font-medium mt-2 max-w-xs mx-auto">No se encontraron créditos que coincidan con tu búsqueda o aún no has registrado ninguno.</p>
+        </div>
+
+        <div *ngIf="filteredLoans().length > 0" class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/40">
+          <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+            {{ filteredLoans().length }} préstamos encontrados
+          </p>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Ordenar:</span>
+            <div class="join">
+              <button
+                type="button"
+                (click)="setSortOrder('newest')"
+                [class]="sortOrder() === 'newest'
+                  ? 'join-item btn btn-xs sm:btn-sm bg-[#7B61FF] text-white border-[#7B61FF] hover:bg-[#6349E6] font-bold'
+                  : 'join-item btn btn-xs sm:btn-sm bg-white text-slate-600 border-slate-200 hover:bg-slate-50 font-bold'"
+              >
+                Más reciente (Nuevo)
+              </button>
+              <button
+                type="button"
+                (click)="setSortOrder('oldest')"
+                [class]="sortOrder() === 'oldest'
+                  ? 'join-item btn btn-xs sm:btn-sm bg-[#7B61FF] text-white border-[#7B61FF] hover:bg-[#6349E6] font-bold'
+                  : 'join-item btn btn-xs sm:btn-sm bg-white text-slate-600 border-slate-200 hover:bg-slate-50 font-bold'"
+              >
+                Más antiguo (Último)
+              </button>
+            </div>
+          </div>
         </div>
 
         <div class="overflow-x-auto" *ngIf="filteredLoans().length > 0">
@@ -187,7 +227,10 @@ import { RouterModule } from '@angular/router';
                   </div>
                 </td>
                 <td class="p-6 text-xs font-bold text-slate-600">
-                  {{ loan.dueDate | date:'dd MMM' }}
+                  <div>{{ loan.dueDate | date:'dd MMM' }}</div>
+                  <div *ngIf="loan.startDate" class="text-[10px] text-slate-400 font-medium mt-0.5">
+                    Creado: {{ loan.startDate | date:'dd MMM yyyy' }}
+                  </div>
                 </td>
                 <td class="p-6 text-center">
                   <span [class]="loan.status === 'PAID' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'"
@@ -226,37 +269,51 @@ import { RouterModule } from '@angular/router';
             </tbody>
           </table>
 
-          <!-- Pagination Controls -->
-          <div class="p-6 border-t border-slate-50 flex items-center justify-between bg-white">
+          <!-- Pagination Controls (DaisyUI) -->
+          <div class="p-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white">
             <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">
               Página {{ currentPage() }} de {{ totalPages() }}
             </p>
-            <div class="flex items-center gap-2">
-              <button 
+            <div class="join">
+              <button
+                type="button"
                 (click)="changePage(currentPage() - 1)"
                 [disabled]="currentPage() === 1"
-                class="w-10 h-10 flex items-center justify-center rounded-xl border border-slate-100 text-slate-400 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                class="join-item btn btn-sm bg-white border-slate-200 text-slate-600 hover:bg-slate-50 disabled:bg-slate-50 disabled:text-slate-300"
+                title="Anterior"
               >
-                <lucide-icon name="chevron-left" class="w-5 h-5"></lucide-icon>
+                «
               </button>
-              
-              <div class="flex items-center gap-1">
-                <button 
-                  *ngFor="let p of [].constructor(totalPages()); let i = index"
-                  (click)="changePage(i + 1)"
-                  [class]="currentPage() === i + 1 ? 'bg-[#7B61FF] text-white shadow-lg shadow-[#7B61FF]/20' : 'text-slate-500 hover:bg-slate-50'"
-                  class="w-10 h-10 rounded-xl font-black text-xs transition-all"
-                >
-                  {{ i + 1 }}
-                </button>
-              </div>
 
-              <button 
+              @for (page of visiblePages(); track $index) {
+                @if (page === '...') {
+                  <button
+                    type="button"
+                    class="join-item btn btn-sm btn-disabled bg-white border-slate-200 text-slate-400"
+                  >
+                    ...
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    (click)="changePage(page)"
+                    [class]="currentPage() === page
+                      ? 'join-item btn btn-sm btn-active bg-[#7B61FF] text-white border-[#7B61FF] hover:bg-[#6349E6]'
+                      : 'join-item btn btn-sm bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
+                  >
+                    {{ page }}
+                  </button>
+                }
+              }
+
+              <button
+                type="button"
                 (click)="changePage(currentPage() + 1)"
                 [disabled]="currentPage() === totalPages()"
-                class="w-10 h-10 flex items-center justify-center rounded-xl border border-slate-100 text-slate-400 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                class="join-item btn btn-sm bg-white border-slate-200 text-slate-600 hover:bg-slate-50 disabled:bg-slate-50 disabled:text-slate-300"
+                title="Siguiente"
               >
-                <lucide-icon name="chevron-right" class="w-5 h-5"></lucide-icon>
+                »
               </button>
             </div>
           </div>
@@ -514,9 +571,13 @@ export class LoanListComponent implements OnInit {
   loanService = inject(LoanService);
   clientService = inject(ClientService);
   authService = inject(AuthService);
+  statsService = inject(StatsService);
+
+  dailyStats = signal<any>(null);
   
   searchTerm = signal('');
   selectedDay = signal('');
+  selectedMonth = signal('');
   showCreateModal = signal(false);
   showPaymentModal = signal(false);
   showSimulationModal = signal(false);
@@ -530,13 +591,13 @@ export class LoanListComponent implements OnInit {
   selectedLoanForPayment = signal<Loan | null>(null);
   payments = signal<any[]>([]);
   paymentAmount = 0;
-  paymentDate = signal<string>(new Date().toISOString().split('T')[0]);
+  paymentDate = signal<string>(getLocalISODate());
 
   clientId = signal('');
   amount = signal(0);
   interestRate = signal(20);
   totalInstallments = signal(24);
-  startDate = signal(new Date().toISOString().split('T')[0]);
+  startDate = signal(getLocalISODate());
   paymentFrequency = signal<'DAILY' | 'WEEKLY' | 'BIWEEKLY' | 'BIWEEK' | 'MONTHLY'>('DAILY');
 
   totalToPay = computed(() => {
@@ -558,6 +619,7 @@ export class LoanListComponent implements OnInit {
 
   currentPage = signal(1);
   pageSize = 10;
+  sortOrder = signal<'newest' | 'oldest'>('newest');
 
   paginatedLoans = computed(() => {
     const loans = this.filteredLoans();
@@ -569,9 +631,36 @@ export class LoanListComponent implements OnInit {
     return Math.ceil(this.filteredLoans().length / this.pageSize);
   });
 
+  visiblePages = computed<(number | '...')[]>(() => {
+    const total = this.totalPages();
+    const current = this.currentPage();
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+
+    const pages: (number | '...')[] = [1];
+    if (current > 3) {
+      pages.push('...');
+    }
+
+    const start = Math.max(2, current - 1);
+    const end = Math.min(total - 1, current + 1);
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
+
+    if (current < total - 2) {
+      pages.push('...');
+    }
+    pages.push(total);
+    return pages;
+  });
+
   constructor() {
     effect(() => {
       this.searchTerm();
+      this.selectedDay();
+      this.selectedMonth();
       this.currentPage.set(1);
     });
 
@@ -598,19 +687,7 @@ export class LoanListComponent implements OnInit {
   }
 
   private parseBackendDate(date: any): Date | null {
-    if (!date) return null;
-    if (Array.isArray(date)) {
-      return new Date(Date.UTC(date[0], date[1] - 1, date[2], 12, 0, 0));
-    }
-    if (typeof date === 'string') {
-      const parts = date.split('T')[0].split('-');
-      if (parts.length === 3) {
-        return new Date(Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 12, 0, 0));
-      }
-    }
-    const d = new Date(date);
-    if (isNaN(d.getTime())) return null;
-    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12, 0, 0));
+    return parseBackendDate(date);
   }
 
   getLoanSchedule(l: Loan | null, payments: any[]) {
@@ -654,11 +731,12 @@ export class LoanListComponent implements OnInit {
   ngOnInit() {
     this.loanService.loadLoans().subscribe();
     this.clientService.loadClients().subscribe();
+    this.statsService.getDailyStats().subscribe(data => this.dailyStats.set(data));
   }
 
   private generateSchedule(startStr: string, instAmount: number, totalInst: number, freq: string) {
     const installments = [];
-    const start = new Date(startStr);
+    const start = parseBackendDate(startStr) || new Date(startStr);
     for (let i = 1; i <= totalInst; i++) {
       const dueDate = new Date(start);
       if (freq === 'DAILY') {
@@ -666,7 +744,7 @@ export class LoanListComponent implements OnInit {
       } else if (freq === 'WEEKLY') {
         dueDate.setDate(start.getDate() + (i * 7));
       } else if (freq === 'BIWEEKLY' || freq === 'BIWEEK') {
-        dueDate.setDate(start.getDate() + (i * 15));
+        dueDate.setDate(start.getDate() + (i * 14));
       } else if (freq === 'MONTHLY') {
         dueDate.setMonth(start.getMonth() + i);
       }
@@ -689,28 +767,65 @@ export class LoanListComponent implements OnInit {
     this.amount.set(loan.amount);
     this.interestRate.set((loan.interestRate || 0) * 100);
     this.totalInstallments.set(loan.totalInstallments);
-    this.startDate.set(loan.startDate || new Date().toISOString().split('T')[0]);
+    this.startDate.set(loan.startDate || getLocalISODate());
     this.paymentFrequency.set(loan.paymentFrequency || loan.frequency || 'DAILY');
     this.showCreateModal.set(true);
   }
 
   refreshData() {
     this.isRefreshing.set(true);
+    this.statsService.getDailyStats().subscribe(data => this.dailyStats.set(data));
     this.loanService.loadLoans().subscribe({
       next: () => this.isRefreshing.set(false),
       error: () => this.isRefreshing.set(false)
     });
   }
 
+  availableMonths = computed(() => {
+    const monthNames = [
+      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+    const counts = new Map<string, number>();
+
+    for (const loan of this.loanService.loans()) {
+      const key = this.getLoanCreationMonthKey(loan);
+      if (key) {
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+    }
+
+    return Array.from(counts.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([key, count]) => {
+        const [yearStr, monthStr] = key.split('-');
+        const monthIdx = parseInt(monthStr, 10) - 1;
+        return {
+          key,
+          label: `${monthNames[monthIdx] || monthStr} ${yearStr}`,
+          count
+        };
+      });
+  });
+
   filteredLoans = computed(() => {
     const term = this.searchTerm().toLowerCase();
     const day = this.selectedDay();
-    return this.loanService.loans().filter(l => {
+    const month = this.selectedMonth();
+    const order = this.sortOrder();
+
+    const filtered = this.loanService.loans().filter(l => {
       const matchesTerm = (l.clientName || '').toLowerCase().includes(term) ||
         (l.client?.name || '').toLowerCase().includes(term) || 
         (l.id || '').toLowerCase().includes(term);
 
       if (!matchesTerm) return false;
+
+      if (month && month !== '') {
+        if (this.getLoanCreationMonthKey(l) !== month) {
+          return false;
+        }
+      }
 
       if (day && day !== '') {
         const dateToUse = l.dueDate ? this.parseBackendDate(l.dueDate) : (l.startDate ? this.parseBackendDate(l.startDate) : null);
@@ -722,7 +837,37 @@ export class LoanListComponent implements OnInit {
       }
       return true;
     });
+
+    return [...filtered].sort((a, b) => {
+      const dateA = this.getLoanCreationTimestamp(a);
+      const dateB = this.getLoanCreationTimestamp(b);
+      return order === 'newest' ? dateB - dateA : dateA - dateB;
+    });
   });
+
+  setSortOrder(order: 'newest' | 'oldest') {
+    this.sortOrder.set(order);
+    this.currentPage.set(1);
+  }
+
+  private getLoanCreationMonthKey(loan: Loan): string | null {
+    const rawDate = (loan as any).createdAt || (loan as any).created_at || loan.startDate;
+    const d = this.parseBackendDate(rawDate);
+    if (!d) return null;
+    const year = d.getUTCFullYear();
+    const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+    return `${year}-${month}`;
+  }
+
+  private getLoanCreationTimestamp(loan: Loan): number {
+    const rawDate = (loan as any).createdAt || (loan as any).created_at || loan.startDate;
+    if (!rawDate) return 0;
+    if (typeof rawDate === 'string' && rawDate.includes('T')) {
+      const parsed = Date.parse(rawDate);
+      if (!isNaN(parsed)) return parsed;
+    }
+    return this.parseBackendDate(rawDate)?.getTime() || 0;
+  }
 
   totalOnStreet = computed(() => {
     return this.loanService.loans().reduce((acc, l) => acc + ((l.totalToPay || 0) - (l.amountPaid || 0)), 0);
@@ -776,7 +921,7 @@ export class LoanListComponent implements OnInit {
     this.amount.set(0);
     this.interestRate.set(20);
     this.totalInstallments.set(24);
-    this.startDate.set(new Date().toISOString().split('T')[0]);
+    this.startDate.set(getLocalISODate());
     this.paymentFrequency.set('DAILY');
   }
 
@@ -784,7 +929,7 @@ export class LoanListComponent implements OnInit {
     this.selectedLoanForPayment.set(loan);
     const suggested = (loan.totalToPay || 0) / (loan.totalInstallments || 1);
     this.paymentAmount = suggested;
-    this.paymentDate.set(new Date().toISOString().split('T')[0]);
+    this.paymentDate.set(getLocalISODate());
     this.showPaymentModal.set(true);
   }
 

@@ -30,6 +30,7 @@ import { TenantService } from '../../../core/services/tenant.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Rental, RentalCreateRequest } from '../../../core/models/rental.model';
 import { environment } from '../../../../environments/environment';
+import { getLocalISODate, parseBackendDate } from '../../../core/utils/date.util';
 
 import { RouterModule } from '@angular/router';
 
@@ -530,14 +531,14 @@ export class RentalListComponent implements OnInit {
   selectedTenantName = signal<string>('');
   payments = signal<any[]>([]);
   paymentAmount = 0;
-  paymentDate = signal<string>(new Date().toISOString().split('T')[0]);
+  paymentDate = signal<string>(getLocalISODate());
 
   newRental: any = {
     tenantId: '',
     roomId: '',
     monthlyRent: 0,
     securityDeposit: 0,
-    startDate: new Date().toISOString().split('T')[0],
+    startDate: getLocalISODate(),
     totalMonths: 6
   };
 
@@ -553,12 +554,9 @@ export class RentalListComponent implements OnInit {
       if (!matchesTerm) return false;
 
       if (day && day !== '') {
-        const dateToUse = r.dueDate ? new Date(r.dueDate) : (r.startDate ? new Date(r.startDate) : null);
+        const dateToUse = r.dueDate ? parseBackendDate(r.dueDate) : (r.startDate ? parseBackendDate(r.startDate) : null);
         if (dateToUse) {
-          // Ajustamos para comparar con getDay(): 0 = Domingo, 1 = Lunes, etc.
-          // Nota: New Date(yyyy-mm-dd) puede tener problemas de zona horaria, 
-          // pero comparamos el día de la semana que es lo que pide el usuario.
-          return dateToUse.getDay() === parseInt(day, 10);
+          return dateToUse.getUTCDay() === parseInt(day, 10);
         }
         return false;
       }
@@ -602,7 +600,7 @@ export class RentalListComponent implements OnInit {
   getPaymentSchedule(rental: Rental, payments: any[] = []) {
     if (!rental) return [];
     const schedule = [];
-    const start = new Date(rental.startDate);
+    const start = parseBackendDate(rental.startDate) || new Date(rental.startDate);
     for (let i = 1; i <= rental.totalMonths; i++) {
       const dueDate = new Date(start);
       dueDate.setMonth(start.getMonth() + i);
@@ -648,7 +646,7 @@ export class RentalListComponent implements OnInit {
       roomId: '',
       monthlyRent: 0,
       securityDeposit: 0,
-      startDate: new Date().toISOString().split('T')[0],
+      startDate: getLocalISODate(),
       totalMonths: 6
     };
     this.showCreateModal.set(true);
@@ -729,7 +727,7 @@ export class RentalListComponent implements OnInit {
   openPaymentModal(rental: Rental) {
     this.selectedRentalForPayment.set(rental);
     this.paymentAmount = rental.amount;
-    this.paymentDate.set(new Date().toISOString().split('T')[0]);
+    this.paymentDate.set(getLocalISODate());
     this.showPaymentModal.set(true);
   }
 

@@ -22,6 +22,7 @@ import { RentalService } from '../../../core/services/rental.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Rental } from '../../../core/models/rental.model';
 import { FormsModule } from '@angular/forms';
+import { getLocalISODate } from '../../../core/utils/date.util';
 
 @Component({
   selector: 'app-rental-detail',
@@ -347,7 +348,7 @@ export class RentalDetailComponent implements OnInit {
   isSaving = signal(false);
   isDeleting = signal(false);
   selectedMonth = signal<any>(null);
-  paymentDate = signal<string>(new Date().toISOString().split('T')[0]);
+  paymentDate = signal<string>(getLocalISODate());
   payments = signal<any[]>([]);
 
   private parseBackendDate(date: any): Date | null {
@@ -433,7 +434,7 @@ export class RentalDetailComponent implements OnInit {
 
   openPaymentModal(month: any) {
     this.selectedMonth.set(month);
-    this.paymentDate.set(new Date().toISOString().split('T')[0]);
+    this.paymentDate.set(getLocalISODate());
     this.showPaymentModal.set(true);
   }
 
